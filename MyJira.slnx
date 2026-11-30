@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyJira.Api/MyJira.Api.csproj" />
+    <Project Path="src/MyJira.Application/MyJira.Application.csproj" />
+    <Project Path="src/MyJira.Desktop/MyJira.Desktop.csproj" />
+    <Project Path="src/MyJira.Domain/MyJira.Domain.csproj" />
+    <Project Path="src/MyJira.Infrastructure/MyJira.Infrastructure.csproj" />
+  </Folder>
+</Solution>

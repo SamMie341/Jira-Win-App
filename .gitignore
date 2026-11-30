@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+publish/
+*.user
+src/MyJira.Api/appsettings.Development.json

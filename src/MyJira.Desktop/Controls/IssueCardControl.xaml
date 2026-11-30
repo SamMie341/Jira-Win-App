@@ -1,0 +1,130 @@
+﻿<UserControl x:Class="MyJira.Desktop.Controls.IssueCardControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:MyJira.Desktop.Converters"
+             Cursor="Hand"
+             PreviewMouseLeftButtonDown="Card_PreviewMouseLeftButtonDown"
+             PreviewMouseMove="Card_PreviewMouseMove"
+             PreviewMouseLeftButtonUp="Card_PreviewMouseLeftButtonUp">
+    <UserControl.Resources>
+        <converters:PriorityToBrushConverter x:Key="PriorityToBrush"/>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource BoardCardBackground}"
+            BorderBrush="{DynamicResource BoardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="12"
+            Margin="0,0,0,8">
+        <StackPanel>
+            <!-- แถวบน: รหัส Issue + ป้าย Priority -->
+            <DockPanel LastChildFill="False">
+                <TextBlock Text="{Binding IssueKey}"
+                           DockPanel.Dock="Left"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="#0052CC"/>
+
+                <Border DockPanel.Dock="Right"
+                        CornerRadius="4"
+                        Padding="7,2"
+                        Background="{Binding Priority, Converter={StaticResource PriorityToBrush}, ConverterParameter=Background}">
+                    <TextBlock Text="{Binding Priority}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{Binding Priority, Converter={StaticResource PriorityToBrush}}"/>
+                </Border>
+            </DockPanel>
+
+            <!-- ชื่องาน -->
+            <TextBlock Text="{Binding Title}"
+                       FontSize="14"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,6,0,8"/>
+
+            <!-- วันครบกำหนด + ผู้รับผิดชอบ -->
+            <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                <TextBlock Text="{Binding DueDate, StringFormat='📅 {0:dd/MM/yyyy}'}"
+                           DockPanel.Dock="Left"
+                           FontSize="11">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DueDate}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDueSoon}" Value="True">
+                                    <Setter Property="Foreground" Value="#D97706"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                    <Setter Property="Foreground" Value="#DE350B"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <TextBlock Text="{Binding Assignee.DisplayName, StringFormat='👤 {0}'}"
+                           DockPanel.Dock="Right"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Assignee}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
+
+            <!-- ปุ่มย้ายคอลัมน์ซ้าย / ขวา -->
+            <DockPanel LastChildFill="False">
+                <Button Content="← ย้อนกลับ"
+                        DockPanel.Dock="Left"
+                        Padding="8,3"
+                        FontSize="11"
+                        Command="{Binding DataContext.MoveLeftCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="ToDo">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <Button Content="ถัดไป →"
+                        DockPanel.Dock="Right"
+                        Padding="8,3"
+                        FontSize="11"
+                        Command="{Binding DataContext.MoveRightCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Done">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

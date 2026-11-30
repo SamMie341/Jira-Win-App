@@ -1,0 +1,11 @@
+@MyJira.Api_HostAddress = http://localhost:5252
+
+GET {{MyJira.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{MyJira.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
