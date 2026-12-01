@@ -60,6 +60,7 @@
                               IsChecked="{Binding OnlyMyIssues}"/>
                     <ui:TextBox Width="170" PlaceholderText="Search issues..."
                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                    <ui:Button Content="🔄️" Margin="8,0,0,0" Padding="10,7" ToolTip="Refresh" Command="{Binding RefreshCommand}"/>
                     <ui:Button Content="🌓 Theme" Margin="8,0,0,0" Padding="10,7"
                                Click="ToggleTheme_Click"/>
                     <TextBlock Text="{Binding CurrentUserDisplayName, StringFormat='👤 {0}'}"
@@ -389,5 +390,6 @@
                 </Border>
             </Grid>
         </Grid>
+        <controls:LoadingOverlay Grid.Row="1" />
     </Grid>
 </ui:FluentWindow>

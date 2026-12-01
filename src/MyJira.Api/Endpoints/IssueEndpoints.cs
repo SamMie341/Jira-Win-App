@@ -1,6 +1,8 @@
-using System.Security.Claims;
+using Microsoft.AspNetCore.SignalR;
+using MyJira.Api.Hubs;
 using MyJira.Application.Interfaces;
 using MyJira.Domain.Enums;
+using System.Security.Claims;
 
 namespace MyJira.Api.Endpoints;
 
@@ -43,7 +45,7 @@ public static class IssueEndpoints
         group.MapGet("/", async (IBoardService boardService) =>
             Results.Ok(await boardService.GetIssuesAsync()));
 
-        group.MapPost("/", async (CreateIssueRequest request, IBoardService boardService) =>
+        group.MapPost("/", async (CreateIssueRequest request, IBoardService boardService, IHubContext < BoardHub > hub) =>
         {
             if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.ProjectKey))
                 return Results.BadRequest("Title and ProjectKey are required.");
@@ -56,11 +58,12 @@ public static class IssueEndpoints
                 request.Priority,
                 request.DueDate,
                 request.AssigneeId);
+            await hub.Clients.All.SendAsync("BoardChanged", created.ProjectId);
 
             return Results.Created($"/api/issues/{created.Id}", created);
         });
 
-        group.MapPut("/{id:int}", async (int id, UpdateIssueRequest request, IBoardService boardService) =>
+        group.MapPut("/{id:int}", async (int id, UpdateIssueRequest request, IBoardService boardService, IHubContext < BoardHub > hub) =>
         {
             if (string.IsNullOrWhiteSpace(request.Title))
                 return Results.BadRequest("Title is required.");
@@ -77,31 +80,34 @@ public static class IssueEndpoints
             issue.AssigneeId = request.AssigneeId;
 
             await boardService.UpdateIssueAsync(issue);
+            await hub.Clients.All.SendAsync("BoardChanged", issue.ProjectId);
             return Results.Ok(issue);
         });
 
-        group.MapPatch("/{id:int}/status", async (int id, MoveStatusRequest request, IBoardService boardService) =>
+        group.MapPatch("/{id:int}/status", async (int id, MoveStatusRequest request, IBoardService boardService, IHubContext < BoardHub > hub) =>
         {
             var issue = await boardService.GetIssueByIdAsync(id);
             if (issue is null) return Results.NotFound();
 
             await boardService.MoveStatusAsync(issue, request.Status);
+            await hub.Clients.All.SendAsync("BoardChanged", issue.ProjectId);
             return Results.Ok(issue);
         });
 
-        group.MapDelete("/{id:int}", async (int id, IBoardService boardService) =>
+        group.MapDelete("/{id:int}", async (int id, IBoardService boardService, IHubContext < BoardHub > hub) =>
         {
             var issue = await boardService.GetIssueByIdAsync(id);
             if (issue is null) return Results.NotFound();
 
             await boardService.DeleteIssueAsync(issue);
+            await hub.Clients.All.SendAsync("BoardChanged", issue.ProjectId);
             return Results.NoContent();
         });
 
         group.MapGet("/{issueId:int}/comments", async (int issueId, IBoardService boardService) =>
             Results.Ok(await boardService.GetCommentsAsync(issueId)));
 
-        group.MapPost("/{issueId:int}/comments", async (int issueId, AddCommentRequest request, ClaimsPrincipal user, IBoardService boardService) =>
+        group.MapPost("/{issueId:int}/comments", async (int issueId, AddCommentRequest request, ClaimsPrincipal user, IBoardService boardService, IHubContext < BoardHub > hub) =>
         {
             if (string.IsNullOrWhiteSpace(request.Content))
                 return Results.BadRequest("Comment content is required.");
@@ -113,6 +119,9 @@ public static class IssueEndpoints
             var authorName = user.FindFirstValue("display_name") ?? user.FindFirstValue(ClaimTypes.Name) ?? "User";
 
             var comment = await boardService.AddCommentAsync(issueId, request.Content, authorId, authorName);
+
+            await hub.Clients.All.SendAsync("CommentChanged", issueId);
+
             return Results.Created($"/api/issues/{issueId}/comments/{comment.Id}", comment);
         });
 

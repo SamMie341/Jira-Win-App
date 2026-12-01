@@ -30,6 +30,7 @@ public partial class App : System.Windows.Application
         var services = new ServiceCollection();
         services.AddSingleton(_ => new HttpClient { BaseAddress = new Uri(apiBaseUrl) });
         services.AddSingleton<SessionService>();
+        services.AddSingleton<BoardRealtimeService>();
         services.AddScoped<IAuthService, ApiAuthService>();
         services.AddScoped<IBoardService, ApiBoardService>();
         services.AddScoped<IProjectService, ApiProjectService>();
@@ -49,6 +50,7 @@ public partial class App : System.Windows.Application
         if (_serviceProvider is null) return;
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        _ = _serviceProvider.GetRequiredService<BoardRealtimeService>().StopAsync();
         _serviceProvider.GetRequiredService<SessionService>().ClearSession();
 
         var oldMain = MainWindow;

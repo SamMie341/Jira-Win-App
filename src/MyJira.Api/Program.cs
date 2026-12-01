@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using MyJira.Api.Endpoints;
 using MyJira.Api.Services;
+using MyJira.Api.Hubs;
 using MyJira.Application;
 using MyJira.Application.Interfaces;
 using MyJira.Infrastructure;
@@ -42,6 +43,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
     });
+builder.Services.AddSignalR();
 
 builder.Services.AddAuthorization();
 
@@ -66,5 +68,6 @@ app.MapAuthEndpoints();
 app.MapProjectEndpoints();
 app.MapIssueEndpoints();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapHub<BoardHub>("/hubs/board");
 
 app.Run();

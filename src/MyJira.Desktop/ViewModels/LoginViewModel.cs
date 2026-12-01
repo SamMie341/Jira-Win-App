@@ -27,6 +27,8 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
 
     [ObservableProperty]
     private bool _isBusy;
+    [ObservableProperty]
+    private string _loadingMessage = "ກຳລັງເຂົ້າສູ່ລະບົບ...";
 
     public string HeaderTitle => IsRegisterMode ? "Create Account" : "Sign In to MyJira";
     public string SubmitButtonText => IsRegisterMode ? "Register" : "Sign In";
@@ -48,6 +50,7 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
         if (IsBusy) return;
 
         ErrorMessage = string.Empty;
+        LoadingMessage = IsRegisterMode ? "ກຳລັງສະໝັກສະມາຊິກ..." : "ກຳລັງເຂົ້າສູ່ລະບົບ...";
         IsBusy = true;
         try
         {
@@ -57,7 +60,7 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
 
             if (!result.Success)
             {
-                ErrorMessage = result.Error ?? "เข้าสู่ระบบไม่สำเร็จ";
+                ErrorMessage = result.Error ?? "ເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ";
                 return;
             }
 
@@ -65,7 +68,7 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"เชื่อมต่อ API ไม่ได้: {ex.Message}\n(กรุณารัน MyJira.Api ก่อน)";
+            ErrorMessage = $"ເຊື່ອມຕໍ່ API ບໍ່ໄດ້: {ex.Message}";
         }
         finally
         {
