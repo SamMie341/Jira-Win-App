@@ -1,10 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 
-namespace MyJira.Api.Hubs
+namespace MyJira.Api.Hubs;
+
+[Authorize]
+public class BoardHub : Hub
 {
-    internal class BoardHub
-    {
-    }
 }
