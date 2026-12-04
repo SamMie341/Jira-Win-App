@@ -56,6 +56,8 @@
                            Margin="0,0,0,12"
                            Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
 
+                <CheckBox Content="Remember Me" IsChecked="{Binding RememberMe}" Margin="0,0,0,12" />
+
                 <ui:Button Content="{Binding SubmitButtonText}"
                            Appearance="Primary"
                            HorizontalAlignment="Stretch"

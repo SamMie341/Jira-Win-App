@@ -89,11 +89,20 @@ public class ApiBoardService(HttpClient http) : IBoardService
     public async Task<List<IssueComment>> GetCommentsAsync(int issueItemId)
         => await http.GetFromJsonAsync<List<IssueComment>>($"api/issues/{issueItemId}/comments") ?? [];
 
+    public Task<IssueComment?> GetCommentByIdAsync(int commentId)
+        => Task.FromResult<IssueComment?>(null);
+
     public async Task<IssueComment> AddCommentAsync(int issueItemId, string content, int? authorId = null, string authorName = "")
     {
         var response = await http.PostAsJsonAsync($"api/issues/{issueItemId}/comments", new AddCommentPayload(content));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<IssueComment>()
             ?? throw new InvalidOperationException("Failed to deserialize created comment.");
+    }
+
+    public async Task DeleteCommentAsync(IssueComment comment)
+    {
+        var response = await http.DeleteAsync($"api/issues/{comment.IssueItemId}/comments/{comment.Id}");
+        response.EnsureSuccessStatusCode();
     }
 }

@@ -26,6 +26,12 @@ public partial class MainWindow : FluentWindow
         await _viewModel.LoadAsync();
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        _viewModel.DetachRealtime();
+        base.OnClosed(e);
+    }
+
     private void Column_DragOver(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(typeof(IssueItem)))

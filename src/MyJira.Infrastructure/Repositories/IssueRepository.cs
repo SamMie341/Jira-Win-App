@@ -47,9 +47,16 @@ public class IssueRepository(AppDbContext db) : IIssueRepository
     }
 
     public Task<List<IssueComment>> GetCommentsAsync(int issueItemId) => db.Comments.Where(x => x.IssueItemId == issueItemId).OrderByDescending(x => x.Id).ToListAsync();
+    public Task<IssueComment?> GetCommentByIdAsync(int commentId) => db.Comments.FirstOrDefaultAsync(x => x.Id == commentId);
     public async Task AddCommentAsync(IssueComment comment)
     {
         db.Comments.Add(comment);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task DeleteCommentAsync(IssueComment comment)
+    {
+        db.Comments.Remove(comment);
         await db.SaveChangesAsync();
     }
 }

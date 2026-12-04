@@ -11,5 +11,7 @@ public interface IIssueRepository
     Task UpdateAsync(IssueItem issue);
     Task DeleteAsync(IssueItem issue);
     Task<List<IssueComment>> GetCommentsAsync(int issueItemId);
+    Task<IssueComment?> GetCommentByIdAsync(int commentId);
     Task AddCommentAsync(IssueComment comment);
+    Task DeleteCommentAsync(IssueComment comment);
 }

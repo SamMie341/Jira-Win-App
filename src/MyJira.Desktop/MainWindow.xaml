@@ -3,14 +3,16 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:controls="clr-namespace:MyJira.Desktop.Controls"
+                 xmlns:converters="clr-namespace:MyJira.Desktop.Converters"
                  Title="MyJira - Kanban Board"
-                 Height="740" Width="1340"
+                 Height="740" Width="1380"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                  Loaded="Window_Loaded">
     <ui:FluentWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <converters:OwnerToVisibilityConverter x:Key="OwnerToVis"/>
     </ui:FluentWindow.Resources>
 
     <Grid>
@@ -58,7 +60,10 @@
                               VerticalAlignment="Center"
                               Margin="0,0,10,0"
                               IsChecked="{Binding OnlyMyIssues}"/>
-                    <ui:TextBox Width="170" PlaceholderText="Search issues..."
+                    <ComboBox Width="100" Margin="0,0,8,0"
+                              ItemsSource="{Binding PriorityFilterOptions}"
+                              SelectedItem="{Binding SelectedPriorityFilter}"/>
+                    <ui:TextBox Width="160" PlaceholderText="Search issues..."
                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
                     <ui:Button Content="🔄️" Margin="8,0,0,0" Padding="10,7" ToolTip="Refresh" Command="{Binding RefreshCommand}"/>
                     <ui:Button Content="🌓 Theme" Margin="8,0,0,0" Padding="10,7"
@@ -112,13 +117,22 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="2,4">
-                                        <Button Content="✕"
-                                                DockPanel.Dock="Right"
-                                                Background="Transparent" BorderThickness="0"
-                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                FontSize="11" Cursor="Hand" Padding="6,2"
-                                                Command="{Binding DataContext.DeleteProjectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}"/>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Content="✏️"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                    FontSize="11" Cursor="Hand" Padding="4,2"
+                                                    ToolTip="Rename Project"
+                                                    Command="{Binding DataContext.RenameProjectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Content="✕"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                    FontSize="11" Cursor="Hand" Padding="4,2"
+                                                    ToolTip="Delete Project"
+                                                    Command="{Binding DataContext.DeleteProjectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <Border Background="#DEEBFF" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding Key}" FontSize="11"
@@ -354,13 +368,29 @@
                                                     BorderBrush="{DynamicResource BoardBorderBrush}"
                                                     BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,6">
                                                 <StackPanel>
-                                                    <TextBlock FontSize="10"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                               Margin="0,0,0,4">
-                                                        <Run Text="{Binding AuthorName}" FontWeight="SemiBold"/>
-                                                        <Run Text=" • "/>
-                                                        <Run Text="{Binding CreatedAt, StringFormat='{}{0:dd/MM/yyyy HH:mm} UTC'}"/>
-                                                    </TextBlock>
+                                                    <DockPanel Margin="0,0,0,4">
+                                                        <Button Content="✕"
+                                                                DockPanel.Dock="Right"
+                                                                Background="Transparent" BorderThickness="0"
+                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                FontSize="10" Cursor="Hand" Padding="4,0"
+                                                                ToolTip="Delete Comment"
+                                                                Command="{Binding DataContext.DeleteCommentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Visibility>
+                                                                <MultiBinding Converter="{StaticResource OwnerToVis}">
+                                                                    <Binding Path="AuthorId"/>
+                                                                    <Binding Path="DataContext.CurrentUserId" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                                </MultiBinding>
+                                                            </Button.Visibility>
+                                                        </Button>
+                                                        <TextBlock FontSize="10" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                                            <Run Text="{Binding AuthorName}" FontWeight="SemiBold"/>
+                                                            <Run Text=" • "/>
+                                                            <Run Text="{Binding CreatedAt, StringFormat='{}{0:dd/MM/yyyy HH:mm} UTC'}"/>
+                                                        </TextBlock>
+                                                    </DockPanel>
                                                     <TextBlock Text="{Binding Content}" TextWrapping="Wrap"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>

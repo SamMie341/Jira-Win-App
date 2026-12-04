@@ -1,10 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyJira.Application.Interfaces;
+using MyJira.Desktop.Services;
 
 namespace MyJira.Desktop.ViewModels;
 
-public partial class LoginViewModel(IAuthService authService) : ObservableObject
+public partial class LoginViewModel(IAuthService authService, SessionService sessionService) : ObservableObject
 {
     [ObservableProperty]
     private string _username = string.Empty;
@@ -14,6 +15,9 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
 
     [ObservableProperty]
     private string _password = string.Empty;
+
+    [ObservableProperty]
+    private bool _rememberMe = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeaderTitle))]
@@ -27,6 +31,7 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
 
     [ObservableProperty]
     private bool _isBusy;
+
     [ObservableProperty]
     private string _loadingMessage = "ກຳລັງເຂົ້າສູ່ລະບົບ...";
 
@@ -63,6 +68,9 @@ public partial class LoginViewModel(IAuthService authService) : ObservableObject
                 ErrorMessage = result.Error ?? "ເຂົ້າສູ່ລະບົບບໍ່ສຳເລັດ";
                 return;
             }
+
+            if (RememberMe)
+                sessionService.SaveSession();
 
             LoginSucceeded?.Invoke();
         }

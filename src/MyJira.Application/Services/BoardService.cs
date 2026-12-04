@@ -59,6 +59,7 @@ public class BoardService(IIssueRepository issueRepository) : IBoardService
         => issueRepository.DeleteAsync(issue);
 
     public Task<List<IssueComment>> GetCommentsAsync(int issueItemId) => issueRepository.GetCommentsAsync(issueItemId);
+    public Task<IssueComment?> GetCommentByIdAsync(int commentId) => issueRepository.GetCommentByIdAsync(commentId);
 
     public async Task<IssueComment> AddCommentAsync(int issueItemId, string content, int? authorId = null, string authorName = "")
     {
@@ -73,4 +74,7 @@ public class BoardService(IIssueRepository issueRepository) : IBoardService
         await issueRepository.AddCommentAsync(comment);
         return comment;
     }
+
+    public Task DeleteCommentAsync(IssueComment comment)
+        => issueRepository.DeleteCommentAsync(comment);
 }

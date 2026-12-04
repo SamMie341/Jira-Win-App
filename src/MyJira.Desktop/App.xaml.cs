@@ -65,12 +65,16 @@ public partial class App : System.Windows.Application
         if (_serviceProvider is null) return;
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        var loginWindow = _serviceProvider.GetRequiredService<LoginWindow>();
 
-        if (loginWindow.ShowDialog() != true)
+        var session = _serviceProvider.GetRequiredService<SessionService>();
+        if (!session.TryRestoreSession())
         {
-            Shutdown();
-            return;
+        var loginWindow = _serviceProvider.GetRequiredService<LoginWindow>();
+        if (loginWindow.ShowDialog() != true)
+            {
+                Shutdown();
+                return;
+            }            
         }
 
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();

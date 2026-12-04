@@ -1,8 +1,5 @@
 ﻿using MyJira.Application.Interfaces;
 using MyJira.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace MyJira.Application.Services;
 
@@ -21,4 +18,10 @@ public class ProjectService(IProjectRpeository projectRpeository) : IProjectServ
         return project;
     }
     public Task DeleteProjectAsync(Project project) => projectRpeository.DeleteAsync(project);
+
+    public async Task RenameProjectAsync(Project project, string newName)
+    {
+        project.Name = newName.Trim();
+        await projectRpeository.UpdateAsync(project);
+    }
 }

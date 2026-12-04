@@ -20,5 +20,7 @@ public interface IBoardService
     Task UpdateIssueAsync(IssueItem issue);
     Task DeleteIssueAsync(IssueItem issue);
     Task<List<IssueComment>> GetCommentsAsync(int issueItemId);
+    Task<IssueComment?> GetCommentByIdAsync(int commentId);
     Task<IssueComment> AddCommentAsync(int issueItemId, string content, int? authorId = null, string authorName = "");
+    Task DeleteCommentAsync(IssueComment comment);
 }

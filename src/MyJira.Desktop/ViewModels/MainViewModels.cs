@@ -1,11 +1,13 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using System.Net;
+using System.Net.Http;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyJira.Application.DTOs;
 using MyJira.Application.Interfaces;
 using MyJira.Desktop.Services;
 using MyJira.Domain.Entities;
 using MyJira.Domain.Enums;
-using System.Collections.ObjectModel;
 
 namespace MyJira.Desktop.ViewModels;
 
@@ -35,6 +37,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedPriorityFilter = "All";
 
     [ObservableProperty]
     private bool _onlyMyIssues;
@@ -76,18 +81,23 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _newCommentText = string.Empty;
+
     [ObservableProperty]
     private bool _isBusy;
+
     [ObservableProperty]
     private string _loadingMessage = "ກຳລັງໂຫຼດ...";
+
     private bool _isInitializing;
 
     public bool IsDetailOpen => SelectedIssue is not null;
     public bool HasDueAlert => !string.IsNullOrEmpty(DueAlertText);
     public string CurrentUserDisplayName => _sessionService.CurrentUser?.DisplayName ?? "Guest";
+    public int? CurrentUserId => _sessionService.CurrentUser?.Id;
 
     public IReadOnlyList<IssueStatus> StatusOptions { get; } = Enum.GetValues<IssueStatus>();
     public IReadOnlyList<IssuePriority> PriorityOptions { get; } = Enum.GetValues<IssuePriority>();
+    public IReadOnlyList<string> PriorityFilterOptions { get; } = ["All", .. Enum.GetNames<IssuePriority>()];
 
     public ObservableCollection<UserSummary> UserOptions { get; } = [UnassignedOption];
     public ObservableCollection<IssueItem> ToDoIssues { get; } = [];
@@ -101,7 +111,7 @@ public partial class MainViewModel : ObservableObject
         IProjectService projectService,
         IAuthService authService,
         SessionService sessionService,
-        IDialogService dialogService, 
+        IDialogService dialogService,
         BoardRealtimeService realtimeService)
     {
         _boardService = boardService;
@@ -111,20 +121,44 @@ public partial class MainViewModel : ObservableObject
         _dialogService = dialogService;
         _realtimeService = realtimeService;
 
-        _realtimeService.BoardChanged += projectId => System.Windows.Application.Current.Dispatcher.InvokeAsync(async () =>
+        _realtimeService.BoardChanged += OnBoardChanged;
+        _realtimeService.CommentsChanged += OnCommentsChanged;
+        _realtimeService.ProjectsChanged += OnProjectsChanged;
+        _realtimeService.IssueAssigned += OnIssueAssigned;
+        _realtimeService.IssueCommented += OnIssueCommented;
+    }
+
+    public void DetachRealtime()
+    {
+        _realtimeService.BoardChanged -= OnBoardChanged;
+        _realtimeService.CommentsChanged -= OnCommentsChanged;
+        _realtimeService.ProjectsChanged -= OnProjectsChanged;
+        _realtimeService.IssueAssigned -= OnIssueAssigned;
+        _realtimeService.IssueCommented -= OnIssueCommented;
+    }
+
+    private void OnBoardChanged(int? projectId)
+    {
+        System.Windows.Application.Current.Dispatcher.InvokeAsync(async () =>
         {
             if (IsBusy) return;
-            if (SelectedProject is not null && (projectId is null || projectId == SelectedProject.Id)) await LoadIssuesCoreAsync();
+            if (SelectedProject is not null && (projectId is null || projectId == SelectedProject.Id))
+                await LoadIssuesCoreAsync();
         });
+    }
 
-        _realtimeService.CommentsChanged += issueId => System.Windows.Application.Current.Dispatcher.InvokeAsync(async () =>
+    private void OnCommentsChanged(int issueId)
+    {
+        System.Windows.Application.Current.Dispatcher.InvokeAsync(async () =>
         {
             if (IsBusy) return;
             if (SelectedIssue?.Id == issueId)
                 await LoadCommentsAsync(issueId);
         });
+    }
 
-        _realtimeService.ProjectsChanged += () =>
+    private void OnProjectsChanged()
+    {
         System.Windows.Application.Current.Dispatcher.InvokeAsync(async () =>
         {
             if (IsBusy) return;
@@ -145,7 +179,26 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    private void OnIssueAssigned(IssueAssignedNotice notice)
+    {
+        if (notice.AssigneeId != _sessionService.CurrentUser?.Id) return;
+        System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            ToastService.Show($"มอบหมายงาน {notice.IssueKey}", $"{notice.ActorName} มอบหมาย \"{notice.Title}\" ให้คุณ");
+        });
+    }
+
+    private void OnIssueCommented(IssueCommentedNotice notice)
+    {
+        if (notice.AssigneeId != _sessionService.CurrentUser?.Id) return;
+        System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            ToastService.Show($"Comment ใหม่ใน {notice.IssueKey}", $"{notice.AuthorName}: {notice.Content}");
+        });
+    }
+
     partial void OnSearchTextChanged(string value) => RefreshColumns();
+    partial void OnSelectedPriorityFilterChanged(string value) => RefreshColumns();
     partial void OnOnlyMyIssuesChanged(bool value) => RefreshColumns();
 
     partial void OnSelectedProjectChanged(Project? value)
@@ -184,6 +237,12 @@ public partial class MainViewModel : ObservableObject
             filtered = filtered.Where(x => x.AssigneeId == currentUser.Id);
         }
 
+        if (SelectedPriorityFilter != "All" &&
+            Enum.TryParse<IssuePriority>(SelectedPriorityFilter, out var filterPriority))
+        {
+            filtered = filtered.Where(x => x.Priority == filterPriority);
+        }
+
         foreach (var item in filtered)
         {
             GetCollection(item.Status).Add(item);
@@ -200,36 +259,39 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task LoadAsync()
     {
+        await RunBusyAsync("ກຳລັງເຊື່ອມຕໍ່ເຊີບເວີ...", async () =>
+        {
+            _isInitializing = true;
+            try
+            {
+                UserOptions.Clear();
+                UserOptions.Add(UnassignedOption);
+                var users = await _authService.GetUsersAsync();
+                foreach (var u in users)
+                    UserOptions.Add(u);
+                NewIssueAssignee = UnassignedOption;
+
+                Projects.Clear();
+                var projects = await _projectService.GetProjectsAsync();
+                foreach (var p in projects)
+                    Projects.Add(p);
+
+                SelectedProject = Projects.FirstOrDefault();
+                await LoadIssuesCoreAsync();
+            }
+            finally
+            {
+                _isInitializing = false;
+            }
+        });
+
         try
         {
             await _realtimeService.StartAsync();
-        } catch
+        }
+        catch
         {
-            await RunBusyAsync("ກຳລັງເຊື່ອມຕໍ່ເຊີບເວີ...", async () =>
-            {
-                _isInitializing = true;
-                try
-                {
-                    UserOptions.Clear();
-                    UserOptions.Add(UnassignedOption);
-                    var users = await _authService.GetUsersAsync();
-                    foreach (var u in users)
-                        UserOptions.Add(u);
-                    NewIssueAssignee = UnassignedOption;
-
-                    Projects.Clear();
-                    var projects = await _projectService.GetProjectsAsync();
-                    foreach (var p in projects)
-                        Projects.Add(p);
-
-                    SelectedProject = Projects.FirstOrDefault();
-                    await LoadIssuesCoreAsync();
-                }
-                finally
-                {
-                    _isInitializing = false;
-                }
-            });
+            // ไม่ให้การต่อ SignalR มาบล็อกการใช้งานบอร์ดหลัก
         }
     }
 
@@ -250,10 +312,9 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task AddProjectAsync()
     {
-            if (string.IsNullOrWhiteSpace(NewProjectName) || string.IsNullOrWhiteSpace(NewProjectKey)) return;
+        if (string.IsNullOrWhiteSpace(NewProjectName) || string.IsNullOrWhiteSpace(NewProjectKey)) return;
         await RunBusyAsync("ກຳລັງສ້າງ Project...", async () =>
         {
-
             var created = await _projectService.CreateProjectAsync(NewProjectName, NewProjectKey);
             Projects.Add(created);
             SelectedProject = created;
@@ -265,12 +326,34 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task RenameProjectAsync(Project? project)
+    {
+        if (project is null) return;
+
+        var newName = _dialogService.Prompt("New project name:", "Rename Project", project.Name);
+        if (string.IsNullOrWhiteSpace(newName) || newName.Trim() == project.Name)
+            return;
+
+        await RunBusyAsync("ກຳລັງປ່ຽນຊື່ Project...", async () =>
+        {
+            await _projectService.RenameProjectAsync(project, newName.Trim());
+            var index = Projects.IndexOf(project);
+            if (index >= 0)
+            {
+                Projects.RemoveAt(index);
+                Projects.Insert(index, project);
+                if (ReferenceEquals(SelectedProject, project) || SelectedProject is null)
+                    SelectedProject = project;
+            }
+        });
+    }
+
+    [RelayCommand]
     public async Task AddIssueAsync()
     {
-            if (SelectedProject is null || string.IsNullOrWhiteSpace(NewIssueTitle)) return;
+        if (SelectedProject is null || string.IsNullOrWhiteSpace(NewIssueTitle)) return;
         await RunBusyAsync("ກຳລັງສ້າງວຽກ...", async () =>
         {
-
             int? assigneeId = NewIssueAssignee is { Id: > 0 } u ? u.Id : null;
 
             var created = await _boardService.CreateIssueAsync(
@@ -326,10 +409,9 @@ public partial class MainViewModel : ObservableObject
 
     public async Task MoveToStatusAsync(IssueItem issue, IssueStatus targetStatus)
     {
-            if (issue.Status == targetStatus) return;
+        if (issue.Status == targetStatus) return;
         await RunBusyAsync("ກຳລັງອັບເດດວຽກ...", async () =>
         {
-
             await _boardService.MoveStatusAsync(issue, targetStatus);
             _allIssues.Remove(issue);
             _allIssues.Insert(0, issue);
@@ -369,9 +451,9 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveIssueAsync()
     {
-            if (SelectedIssue is null || string.IsNullOrWhiteSpace(EditTitle)) return;
-        await RunBusyAsync("ກຳລັງບັນທຶກ...", async () => {
-
+        if (SelectedIssue is null || string.IsNullOrWhiteSpace(EditTitle)) return;
+        await RunBusyAsync("ກຳລັງບັນທຶກ...", async () =>
+        {
             SelectedIssue.Title = EditTitle.Trim();
             SelectedIssue.Description = EditDescription.Trim();
             SelectedIssue.Status = EditStatus;
@@ -391,7 +473,8 @@ public partial class MainViewModel : ObservableObject
         if (!_dialogService.Confirm($"ຕ້ອງການລົບວຽກ {SelectedIssue.IssueKey}: \"{SelectedIssue.Title}\" ຫຼືບໍ່?"))
             return;
 
-        await RunBusyAsync("ກຳລັງລົບວຽກ...", async () => {
+        await RunBusyAsync("ກຳລັງລົບວຽກ...", async () =>
+        {
             var toDelete = SelectedIssue;
             _allIssues.Remove(toDelete);
             await _boardService.DeleteIssueAsync(toDelete);
@@ -414,8 +497,8 @@ public partial class MainViewModel : ObservableObject
         if (!_dialogService.Confirm($"ຕ້ອງການລົບ Project \"{project.Name} ({project.Key})\" ແລະ ວຽກທັງໝົດໃນ Project ນີ້ ຫຼື ບໍ່?"))
             return;
 
-        await RunBusyAsync("ກຳລັງລົບ Project...", async () => {
-
+        await RunBusyAsync("ກຳລັງລົບ Project...", async () =>
+        {
             await _projectService.DeleteProjectAsync(project);
             Projects.Remove(project);
 
@@ -436,14 +519,29 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task AddCommentAsync()
     {
-            if (SelectedIssue is null || string.IsNullOrWhiteSpace(NewCommentText)) return;
-        await RunBusyAsync("ກຳລັງສົ່ງ Comment...", async () => {
-
+        if (SelectedIssue is null || string.IsNullOrWhiteSpace(NewCommentText)) return;
+        await RunBusyAsync("ກຳລັງສົ່ງ Comment...", async () =>
+        {
             var created = await _boardService.AddCommentAsync(SelectedIssue.Id, NewCommentText);
             Comments.Insert(0, created);
             NewCommentText = string.Empty;
         });
     }
+
+    [RelayCommand]
+    public async Task DeleteCommentAsync(IssueComment? comment)
+    {
+        if (comment is null) return;
+        if (!_dialogService.Confirm("ຕ້ອງການລົບ Comment ນີ້ຫຼືບໍ່?"))
+            return;
+
+        await RunBusyAsync("ກຳລັງລົບ Comment...", async () =>
+        {
+            await _boardService.DeleteCommentAsync(comment);
+            Comments.Remove(comment);
+        });
+    }
+
     [RelayCommand]
     public Task RefreshAsync() => RunBusyAsync("ກຳລັງໂຫຼດ...", LoadIssuesCoreAsync);
 
@@ -461,6 +559,11 @@ public partial class MainViewModel : ObservableObject
         try
         {
             await action();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _dialogService.ShowInfo("Session ໝົດອາຍຸ ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່");
+            Logout();
         }
         catch (Exception ex)
         {
